@@ -47,6 +47,29 @@
                 </div>
 
                 <p>{{ movie.overview|default:"No overview available." }}</p>
+
+                <dl class="row small mb-0">
+                    {% if movie.release_date %}<dt class="col-sm-3">Release date</dt><dd class="col-sm-9">{{ movie.release_date|date:"Y-m-d" }}</dd>{% endif %}
+                    {% if movie.duration %}<dt class="col-sm-3">Duration</dt><dd class="col-sm-9">{{ movie.duration }} min</dd>{% endif %}
+                    {% if movie.studio %}<dt class="col-sm-3">Studio</dt><dd class="col-sm-9">{{ movie.studio }}</dd>{% endif %}
+                    {% if movie.resolution %}<dt class="col-sm-3">Resolution</dt><dd class="col-sm-9">{{ movie.resolution }}</dd>{% endif %}
+                    {% with langs=movie.languages.all %}{% if langs %}
+                        <dt class="col-sm-3">Languages</dt><dd class="col-sm-9">{{ langs|join:", " }}</dd>
+                    {% endif %}{% endwith %}
+                    {% with subs=movie.subtitles.all %}{% if subs %}
+                        <dt class="col-sm-3">Subtitles</dt><dd class="col-sm-9">{{ subs|join:", " }}</dd>
+                    {% endif %}{% endwith %}
+                    <dt class="col-sm-3">Likes</dt><dd class="col-sm-9">{{ movie.likes_count }}</dd>
+                </dl>
+
+                {% with roles=movie.roles.all %}{% if roles %}
+                    <h5 class="mt-3">Cast and crew</h5>
+                    <ul class="list-unstyled small">
+                        {% for r in roles %}
+                            <li><strong>{{ r.get_role_display }}:</strong> {{ r.person }}{% if r.character_name %} as {{ r.character_name }}{% endif %}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}{% endwith %}
                 <div class="mt-5">
                     <button type="button" class="btn btn-success">Add to cart</button>
                 </div>
