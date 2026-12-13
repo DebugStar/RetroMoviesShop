@@ -1,7 +1,88 @@
 {% extends "base.html" %}
 
 {% block content %}
+<div class="container my-4">
+    <h1 class="mb-4">Your Cart &amp; Payment</h1>
 
-<h1>This is where you finish up the order </h1>
+    {% if pending_order %}
+        <div class="card mb-4 border-primary">
+            <div class="card-header bg-primary text-white">
+                <strong>Payment — Order #{{ pending_order.order_number }}</strong>
+            </div>
+            <div class="card-body">
+                <ul class="list-group mb-3">
+                    {% for movie in pending_order.cart.movies.all %}
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>{{ movie.title }}</span>
+                            <span>€{{ movie_price }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
 
+                {% if pending_order.discount %}
+                    <p class="text-success mb-2">
+                        Applied discount: <strong>{{ pending_order.discount.code }}</strong> (-{{ pending_order.discount.percent }}%)
+                    </p>
+                {% endif %}
+
+                <h5 class="mb-3">Total to pay: €{{ pending_order.total }}</h5>
+
+                <div class="d-flex">
+                    {% if not pending_order.discount %}
+                        <a href="{% url 'discount_apply' pending_order.pk %}" class="btn btn-outline-primary mr-2">
+                            Apply discount code
+                        </a>
+                    {% endif %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="pay">
+                        <button type="submit" class="btn btn-success">Complete payment</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <h4 class="mb-3">Shopping cart</h4>
+    {% if cart_movies %}
+        <table class="table table-bordered bg-white">
+            <thead class="thead-light">
+                <tr>
+                    <th>Movie</th>
+                    <th>Price</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for movie in cart_movies %}
+                    <tr>
+                        <td><a href="{% url 'movie_detail' movie.pk %}">{{ movie.title }}</a></td>
+                        <td>€{{ movie_price }}</td>
+                        <td class="text-right">
+                            <form method="post" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="remove">
+                                <input type="hidden" name="movie_id" value="{{ movie.pk }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p><strong>Cart total:</strong> €{{ cart.total }} ({{ cart.quantity }} movie{{ cart.quantity|pluralize }})</p>
+
+        {% if not pending_order %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_order">
+                <button type="submit" class="btn btn-primary">Proceed to payment</button>
+            </form>
+        {% else %}
+            <p class="text-muted small">Finish your pending order above before creating a new one.</p>
+        {% endif %}
+    {% else %}
+        <p class="text-muted">Your cart is empty. <a href="{% url 'movies' %}">Browse movies</a>.</p>
+    {% endif %}
+</div>
 {% endblock %}

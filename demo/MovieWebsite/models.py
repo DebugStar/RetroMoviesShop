@@ -197,3 +197,84 @@ class Report(models.Model):
 
     def __str__(self):
         return f"Reported by {self.reporter.username} on comment {self.comment_id}"
+
+
+# Liked movies (PatinkantysFilmai)
+class LikedMovie(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="liked_movies")
+    movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="liked_by")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "movie"], name="unique_liked_movie"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} likes {self.movie.title}"
+
+
+# Generated movie recommendations (RekomenduojamiFilmai)
+class RecommendedMovie(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="recommended_movies")
+    movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="recommended_to")
+    generated_at = models.DateField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "movie"], name="unique_recommended_movie"),
+        ]
+
+    def __str__(self):
+        return f"{self.movie.title} -> {self.user.username}"
+
+
+# Shopping cart (Krepselis)
+class Cart(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="carts")
+    movies = models.ManyToManyField(Movie, blank=True, related_name="carts")
+    total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    quantity = models.PositiveIntegerField(default=0)
+    is_ordered = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"Cart #{self.pk} ({self.user.username})"
+
+
+# Client order (Uzsakymas)
+class Order(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="orders")
+    cart = models.OneToOneField(Cart, on_delete=models.CASCADE, related_name="order")
+    order_number = models.PositiveIntegerField(unique=True)
+    total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    created_at = models.DateField(default=timezone.now)
+    status = models.CharField(max_length=50, default="Pending")
+
+    def __str__(self):
+        return f"Order #{self.order_number} ({self.user.username})"
+
+
+# Discount code (Nuolaida)
+class Discount(models.Model):
+    code = models.CharField(max_length=50, unique=True)
+    percent = models.FloatField(validators=[MinValueValidator(1), MaxValueValidator(100)])
+    valid_from = models.DateField()
+    valid_to = models.DateField()
+    added_at = models.DateField(default=timezone.now)
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="discount",
+    )
+    created_by = models.ForeignKey(
+        Administrator,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="discounts",
+    )
+
+    def __str__(self):
+        return f"{self.code} ({self.percent}%)"
+

@@ -1,5 +1,29 @@
+import os
+import sys
+import threading
+import time
 from django.apps import AppConfig
 from django.db.models.signals import post_migrate
+
+# Run recommendation timer every 1 hour (change to 60 for quick demo)
+RECOMMENDATION_INTERVAL = 3600
+
+
+def _start_recommendation_timer():
+    def loop():
+        from django.core.management import call_command
+        from django.db import close_old_connections
+
+        while True:
+            time.sleep(RECOMMENDATION_INTERVAL)
+            try:
+                close_old_connections()
+                call_command("generate_recommendations")
+            except Exception as e:
+                print(f"[Recommendation timer] Error: {e}")
+
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
 
 
 def create_moderator_group(sender, **kwargs):
@@ -22,3 +46,9 @@ class MoviewebsiteConfig(AppConfig):
     def ready(self):
         from . import signals
         post_migrate.connect(create_moderator_group, sender=self)
+
+        # Start timer only when running the server (not during migrate/test)
+        if "runserver" in sys.argv and (
+            os.environ.get("RUN_MAIN") == "true" or "--noreload" in sys.argv
+        ):
+            _start_recommendation_timer()
