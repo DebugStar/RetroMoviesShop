@@ -1,21 +1,129 @@
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.shortcuts import render, get_object_or_404, redirect
-from .models import Movie, TvShow, Comment, Report
-from .forms import ProfileForm, UserForm, CommentForm
+from .models import Movie, TvShow, Comment, Report, Administrator
+from .forms import ProfileForm, UserForm, CommentForm, MovieForm, GenreForm, PersonRoleFormSet
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.views.decorators.http import require_POST
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Count, Q, F
+from django.db import transaction
 from .models import Genre
+from .search import search_movies, apply_filters, apply_sort, SORT_OPTIONS
 
 # Create your views here.
 def home(request):
     return render(request, "home.html")
 
+staff_required = user_passes_test(lambda u: u.is_active and u.is_staff)
+
+
+@login_required
+@staff_required
 def admin_panel(request):
-    return render(request, "admin_panel.html")
+    admin_profile, _ = Administrator.objects.get_or_create(user=request.user)
+    context = {
+        "admin_profile": admin_profile,
+        "movie_count": Movie.objects.count(),
+        "genre_count": Genre.objects.count(),
+    }
+    return render(request, "admin_panel.html", context)
+
+
+@login_required
+@staff_required
+def movie_manage(request):
+    query = request.GET.get("q", "").strip()
+    items = Movie.objects.prefetch_related("genres").order_by("title")
+    if query:
+        items = items.filter(title__icontains=query)
+    page = Paginator(items, 25).get_page(request.GET.get("page"))
+    return render(request, "movie_manage.html", {"movies": page, "page_obj": page, "query": query})
+
+
+@login_required
+@staff_required
+def movie_edit(request, pk):
+    movie = get_object_or_404(Movie, pk=pk)
+    if request.method == "POST":
+        form = MovieForm(request.POST, instance=movie)
+        formset = PersonRoleFormSet(request.POST, instance=movie)
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                form.save()
+                formset.save()
+            messages.success(request, f"Movie \"{movie.title}\" has been updated.")
+            return redirect("movie_manage")
+    else:
+        form = MovieForm(instance=movie)
+        formset = PersonRoleFormSet(instance=movie)
+    return render(request, "movie_edit.html", {"form": form, "formset": formset, "movie": movie})
+
+
+@login_required
+@staff_required
+def movie_delete(request, pk):
+    movie = get_object_or_404(Movie, pk=pk)
+    if request.method == "POST":
+        title = movie.title
+        movie.delete()
+        messages.success(request, f"Movie \"{title}\" has been deleted.")
+        return redirect("movie_manage")
+    return render(request, "confirm_delete.html", {
+        "object_type": "movie",
+        "object_name": movie.title,
+        "warning": "All comments and cast/crew roles of this movie will be deleted too.",
+        "cancel_url": "movie_manage",
+    })
+
+
+@login_required
+@staff_required
+def genre_manage(request):
+    genres = Genre.objects.annotate(
+        movie_count=Count("movie", distinct=True),
+        tvshow_count=Count("tvshow", distinct=True),
+    ).order_by("name")
+    return render(request, "genre_manage.html", {"genres": genres})
+
+
+@login_required
+@staff_required
+def genre_delete(request, pk):
+    genre = get_object_or_404(Genre, pk=pk)
+    if request.method == "POST":
+        name = genre.name
+        genre.delete()
+        messages.success(request, f"Genre \"{name}\" has been deleted.")
+        return redirect("genre_manage")
+    used = genre.movie_set.count() + genre.tvshow_set.count()
+    return render(request, "confirm_delete.html", {
+        "object_type": "genre",
+        "object_name": genre.name,
+        "warning": f"This genre will be removed from {used} movie(s)/TV show(s). The movies themselves stay." if used else "",
+        "cancel_url": "genre_manage",
+    })
+
+
+@login_required
+@staff_required
+def genre_add(request):
+    if request.method == "POST":
+        form = GenreForm(request.POST)
+        if form.is_valid():
+            admin_profile, _ = Administrator.objects.get_or_create(user=request.user)
+            with transaction.atomic():
+                genre = form.save()
+                Administrator.objects.filter(pk=admin_profile.pk).update(
+                    genres_added_count=F("genres_added_count") + 1
+                )
+            messages.success(request, f"Genre \"{genre.name}\" has been added.")
+            return redirect("genre_manage")
+    else:
+        form = GenreForm()
+    return render(request, "genre_add.html", {"form": form})
+
 
 def discount_add(request):
     return render(request, "discount_add.html")
@@ -30,9 +138,29 @@ def subscriptions(request):
     return render(request, "subscriptions.html")
 
 def movies(request):
-    items = Movie.objects.prefetch_related("genres").order_by("-year", "title")
+    query = request.GET.get("q", "").strip()
+    items = Movie.objects.prefetch_related("genres")
+    items, filters = apply_filters(items, request.GET)
+    items, keywords = search_movies(items, query)
+    items, sort = apply_sort(items, request.GET.get("sort", ""), bool(keywords))
+
     page = Paginator(items, 24).get_page(request.GET.get("page"))
-    return render(request, "movies.html", {"movies": page, "page_obj": page})
+
+    params = request.GET.copy()
+    params.pop("page", None)
+
+    return render(request, "movies.html", {
+        "movies": page,
+        "page_obj": page,
+        "query": query,
+        "keywords": keywords,
+        "filters": filters,
+        "sort": sort,
+        "sort_options": SORT_OPTIONS,
+        "genres": Genre.objects.order_by("name"),
+        "extra_query": params.urlencode(),
+        "is_filtered": bool(keywords) or any(filters.values()),
+    })
 
 
 def tvshows(request):

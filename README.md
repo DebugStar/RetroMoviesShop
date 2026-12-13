@@ -7,8 +7,8 @@ A Django website that shows movies and TV shows from TMDb.
 1. Clone the project:
 
 ```
-git clone <repo-url>
-cd RetroMovieShop
+git clone https://github.com/SwagLck/RetroMoviesShop.git
+cd RetroMoviesShop
 ```
 
 2. Create and activate a virtual environment:
@@ -18,11 +18,15 @@ python -m venv .venv
 .venv\Scripts\activate
 ```
 
+If `python` is not found, use `py -m venv .venv` instead.
+
 If PowerShell says "running scripts is disabled", run this once and try again:
 
 ```
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 ```
+
+The virtual environment must be activated every time you open a new terminal (the prompt starts with `(.venv)`).
 
 3. Install the packages:
 
@@ -30,7 +34,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 pip install -r requirements.txt
 ```
 
-4. Here you can create an account at https://www.themoviedb.org, then go to Settings > API and copy the API Read Access Token.
+4. Create an account at https://www.themoviedb.org, then go to Settings > API and copy the API Read Access Token.
 
 5. Create a file `.env` inside the `demo` folder (next to `manage.py`):
 
@@ -46,10 +50,36 @@ python manage.py migrate
 python manage.py import_tmdb
 ```
 
-7. Start the server:
+7. Create an administrator account (needed for the Admin panel):
+
+```
+python manage.py createsuperuser
+```
+
+8. Start the server:
 
 ```
 python manage.py runserver
 ```
 
 Open http://127.0.0.1:8000/ in your browser.
+
+## Admin panel
+
+Log in with the administrator account and open "Admin panel" from the side menu. There you can:
+
+- edit and delete movies (movies are added by `import_tmdb`)
+- add and delete genres
+
+People (cast and crew), languages and subtitles are managed in the Django admin at http://127.0.0.1:8000/admin/. Once they exist, they can be assigned to a movie on its edit page.
+
+## After pulling new changes
+
+If someone changed the models, update your database:
+
+```
+cd demo
+python manage.py migrate
+```
+
+Errors like `no such table` or `no such column` usually mean this step was skipped.

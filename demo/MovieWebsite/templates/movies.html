@@ -4,6 +4,58 @@
 
 <div class="container mt-4">
     <h1 class="mb-4">Movies</h1>
+
+    <form method="get" class="card card-body mb-4">
+        <div class="form-row">
+            <div class="col-md-12 mb-2">
+                <label for="q">Keywords</label>
+                <input type="text" id="q" name="q" value="{{ query }}" class="form-control"
+                       placeholder="Title, genre, actor or words from the description">
+            </div>
+            <div class="col-md-3 mb-2">
+                <label for="genre">Genre</label>
+                <select id="genre" name="genre" class="form-control">
+                    <option value="">All genres</option>
+                    {% for g in genres %}
+                        <option value="{{ g.id }}" {% if filters.genre == g.id|stringformat:"s" %}selected{% endif %}>{{ g.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 mb-2">
+                <label for="year_from">Year from</label>
+                <input type="number" id="year_from" name="year_from" min="1888" max="2100" value="{{ filters.year_from }}" class="form-control">
+            </div>
+            <div class="col-md-2 mb-2">
+                <label for="year_to">Year to</label>
+                <input type="number" id="year_to" name="year_to" min="1888" max="2100" value="{{ filters.year_to }}" class="form-control">
+            </div>
+            <div class="col-md-2 mb-2">
+                <label for="min_rating">Min rating</label>
+                <input type="number" id="min_rating" name="min_rating" min="0" max="10" step="0.1" value="{{ filters.min_rating }}" class="form-control">
+            </div>
+            <div class="col-md-3 mb-2">
+                <label for="sort">Sort by</label>
+                <select id="sort" name="sort" class="form-control">
+                    {% for key, label in sort_options.items %}
+                        <option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary">Search</button>
+            {% if is_filtered %}
+                <a href="{% url 'movies' %}" class="btn btn-link">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+
+    {% if is_filtered %}
+        <p class="text-muted">
+            Found {{ page_obj.paginator.count }} movie{{ page_obj.paginator.count|pluralize }}{% if keywords %} for keywords: {% for k in keywords %}<strong>{{ k }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}.
+        </p>
+    {% endif %}
+
     <div class="row">
         {% for movie in movies %}
             <div class="col-6 col-md-4 col-lg-3 mb-4">
@@ -34,6 +86,14 @@
                             {% endif %}
                         </h6>
                         
+                        {% if keywords %}
+                            <div class="mb-2">
+                                <span class="badge {% if movie.match_percent == 100 %}badge-success{% elif movie.match_percent >= 50 %}badge-info{% else %}badge-light{% endif %}"
+                                      title="Relevance score: {{ movie.relevance }}">
+                                    Match {{ movie.match_percent }}% ({{ movie.matched_keywords }}/{{ movie.keyword_count }})
+                                </span>
+                            </div>
+                        {% endif %}
                         <div class="mb-2">
                             {% for genre in movie.genres.all %}
                                 <span class="badge badge-secondary">{{ genre.name }}</span>
@@ -47,7 +107,7 @@
             {% empty %}
             <div class="col-12">
                 <div class="alert alert-info">
-                    No movies available.
+                    {% if is_filtered %}No movies match your search.{% else %}No movies available.{% endif %}
                 </div>
             </div>
         {% endfor %}

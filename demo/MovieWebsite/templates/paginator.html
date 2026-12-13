@@ -3,7 +3,7 @@
     <ul class="pagination justify-content-center">
         {% if page_obj.has_previous %}
             <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.previous_page_number }}">&laquo;</a>
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if extra_query %}&{{ extra_query }}{% endif %}">&laquo;</a>
             </li>
         {% else %}
             <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
@@ -15,7 +15,7 @@
 
         {% if page_obj.has_next %}
             <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.next_page_number }}">&raquo;</a>
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if extra_query %}&{{ extra_query }}{% endif %}">&raquo;</a>
             </li>
         {% else %}
             <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
