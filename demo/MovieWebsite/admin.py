@@ -2,6 +2,7 @@ from django.contrib import admin
 from .models import (
     Movie, TvShow, Profile, Comment, Genre, Report,
     Language, Subtitle, Person, PersonRole, Administrator,
+    LikedMovie, RecommendedMovie, Cart, Order, Discount,
 )
 
 
@@ -44,3 +45,8 @@ admin.site.register(Report)
 admin.site.register(Language)
 admin.site.register(Subtitle)
 admin.site.register(PersonRole)
+admin.site.register(LikedMovie)
+admin.site.register(RecommendedMovie)
+admin.site.register(Cart)
+admin.site.register(Order)
+admin.site.register(Discount)

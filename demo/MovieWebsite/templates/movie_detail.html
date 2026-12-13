@@ -31,11 +31,16 @@
                         | Rating not available
                     {% endif %}
 
-                    <div class="btn-group-toggle" data-toggle="buttons">
-                        <label class="btn btn-outline-primary">
-                            <input type="checkbox" name="like" value="1">Add to favourites
-                        </label>
-                    </div>
+                    {% if user.is_authenticated %}
+                        <form method="post" action="{% url 'toggle_like_movie' movie.pk %}" class="d-inline ml-2">
+                            {% csrf_token %}
+                            {% if is_liked %}
+                                <button type="submit" class="btn btn-primary btn-sm">★ In favourites</button>
+                            {% else %}
+                                <button type="submit" class="btn btn-outline-primary btn-sm">☆ Add to favourites</button>
+                            {% endif %}
+                        </form>
+                    {% endif %}
                 </p>
 
                 <div class="mb-2">
@@ -71,7 +76,14 @@
                     </ul>
                 {% endif %}{% endwith %}
                 <div class="mt-5">
-                    <button type="button" class="btn btn-success">Add to cart</button>
+                    {% if user.is_authenticated %}
+                        <form method="post" action="{% url 'add_to_cart' movie.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-success">Add to cart</button>
+                        </form>
+                    {% else %}
+                        <a href="{% url 'login' %}" class="btn btn-success">Log in to add to cart</a>
+                    {% endif %}
                 </div>
             </div>
         </div>

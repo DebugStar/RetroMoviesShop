@@ -1,20 +1,35 @@
+from decimal import Decimal
 from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.shortcuts import render, get_object_or_404, redirect
-from .models import Movie, TvShow, Comment, Report, Administrator
-from .forms import ProfileForm, UserForm, CommentForm, MovieForm, GenreForm, PersonRoleFormSet
+from .models import (
+    Movie, TvShow, Comment, Report, Administrator,
+    LikedMovie, RecommendedMovie, Cart, Order, Discount,
+)
+from .forms import (
+    ProfileForm, UserForm, CommentForm, MovieForm, GenreForm,
+    PersonRoleFormSet, DiscountForm, ApplyDiscountForm,
+)
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.views.decorators.http import require_POST
 from django.db.models import Avg, Count, Q, F
 from django.db import transaction
+from django.utils import timezone
 from .models import Genre
 from .search import search_movies, apply_filters, apply_sort, SORT_OPTIONS
 
+MOVIE_PRICE = Decimal("9.99")
+
 # Create your views here.
 def home(request):
-    return render(request, "home.html")
+    recommended_movies = []
+    if request.user.is_authenticated:
+        recommended_movies = RecommendedMovie.objects.filter(
+            user=request.user
+        ).select_related("movie")
+    return render(request, "home.html", {"recommended_movies": recommended_movies})
 
 staff_required = user_passes_test(lambda u: u.is_active and u.is_staff)
 
@@ -125,14 +140,159 @@ def genre_add(request):
     return render(request, "genre_add.html", {"form": form})
 
 
+# Admin: add a new discount code
+@login_required
+@staff_required
 def discount_add(request):
-    return render(request, "discount_add.html")
+    if request.method == "POST":
+        form = DiscountForm(request.POST)
+        if form.is_valid():
+            admin_profile, _ = Administrator.objects.get_or_create(user=request.user)
+            discount = form.save(commit=False)
+            discount.created_by = admin_profile
+            discount.save()
+            messages.success(request, f"Discount code \"{discount.code}\" has been added.")
+            return redirect("discount_add")
+        messages.error(request, "Invalid discount data or code already exists.")
+    else:
+        form = DiscountForm()
 
+    discounts = Discount.objects.select_related("order").order_by("-added_at", "-id")
+    return render(request, "discount_add.html", {"form": form, "discounts": discounts})
+
+
+# Client: view order history
+@login_required
 def history(request):
-    return render(request, "history.html")
+    orders = (
+        Order.objects.filter(user=request.user)
+        .select_related("cart", "discount")
+        .prefetch_related("cart__movies")
+        .order_by("-created_at", "-id")
+    )
+    return render(request, "history.html", {"orders": orders})
 
+
+def _get_active_cart(user):
+    cart = Cart.objects.filter(user=user, is_ordered=False).first()
+    if cart is None:
+        cart = Cart.objects.create(user=user)
+    return cart
+
+
+# Client: add movie to active cart
+@login_required
+@require_POST
+def add_to_cart(request, pk):
+    movie = get_object_or_404(Movie, pk=pk)
+    cart = _get_active_cart(request.user)
+
+    if cart.movies.filter(pk=movie.pk).exists():
+        messages.info(request, f"\"{movie.title}\" is already in your cart.")
+    else:
+        cart.movies.add(movie)
+        cart.quantity = cart.movies.count()
+        cart.total = MOVIE_PRICE * cart.quantity
+        cart.save()
+        messages.success(request, f"\"{movie.title}\" added to your cart.")
+
+    return redirect("movie_detail", pk=movie.pk)
+
+
+# Client: cart and checkout / payment window
+@login_required
 def order(request):
-    return render(request, "order.html")
+    cart = _get_active_cart(request.user)
+    pending_order = (
+        Order.objects.filter(user=request.user, status="Pending")
+        .select_related("cart", "discount")
+        .prefetch_related("cart__movies")
+        .first()
+    )
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "remove":
+            movie_id = request.POST.get("movie_id")
+            cart.movies.remove(movie_id)
+            cart.quantity = cart.movies.count()
+            cart.total = MOVIE_PRICE * cart.quantity
+            cart.save()
+            messages.success(request, "Movie removed from cart.")
+            return redirect("order")
+
+        if action == "create_order" and cart.quantity > 0 and pending_order is None:
+            last_order = Order.objects.order_by("-order_number").first()
+            next_number = (last_order.order_number + 1) if last_order else 1001
+            cart.is_ordered = True
+            cart.save()
+            Order.objects.create(
+                user=request.user,
+                cart=cart,
+                order_number=next_number,
+                total=cart.total,
+                status="Pending",
+            )
+            messages.success(request, f"Order #{next_number} created. You can apply a discount code or pay.")
+            return redirect("order")
+
+        if action == "pay" and pending_order is not None:
+            pending_order.status = "Paid"
+            pending_order.save(update_fields=["status"])
+            messages.success(request, f"Order #{pending_order.order_number} has been paid!")
+            return redirect("history")
+
+    return render(request, "order.html", {
+        "cart": cart,
+        "cart_movies": cart.movies.all(),
+        "pending_order": pending_order,
+        "movie_price": MOVIE_PRICE,
+    })
+
+
+# Client: apply a discount code to a pending order
+@login_required
+def discount_apply(request, order_id):
+    user_order = get_object_or_404(Order, pk=order_id, user=request.user)
+
+    if user_order.status != "Pending":
+        messages.error(request, "Discount can only be applied to pending orders.")
+        return redirect("order")
+
+    if hasattr(user_order, "discount"):
+        messages.info(request, "This order already has a discount code applied.")
+        return redirect("order")
+
+    if request.method == "POST":
+        form = ApplyDiscountForm(request.POST)
+        if form.is_valid():
+            code = form.cleaned_data["code"].strip()
+            today = timezone.localdate()
+            discount = Discount.objects.filter(code__iexact=code).first()
+
+            # Check if code exists, is unused, and within valid dates
+            if (
+                discount is not None
+                and discount.order is None
+                and discount.valid_from <= today <= discount.valid_to
+            ):
+                multiplier = Decimal(str(1 - discount.percent / 100))
+                user_order.total = (user_order.total * multiplier).quantize(Decimal("0.01"))
+                user_order.save(update_fields=["total"])
+                discount.order = user_order
+                discount.save(update_fields=["order"])
+                messages.success(
+                    request,
+                    f"Discount \"{discount.code}\" (-{discount.percent}%) applied!",
+                )
+                return redirect("order")
+
+            messages.error(request, "Discount code is invalid or expired.")
+    else:
+        form = ApplyDiscountForm()
+
+    return render(request, "discount_apply.html", {"form": form, "order": user_order})
 
 def subscriptions(request):
     return render(request, "subscriptions.html")
@@ -177,9 +337,14 @@ def movie_detail(request, pk):
     )
 
     already_reviewed = False
+    is_liked = False
 
     if request.user.is_authenticated:
         already_reviewed = Comment.objects.filter(
+            user=request.user,
+            movie=movie
+        ).exists()
+        is_liked = LikedMovie.objects.filter(
             user=request.user,
             movie=movie
         ).exists()
@@ -214,7 +379,30 @@ def movie_detail(request, pk):
         "comments": comments,
         "form": form,
         "already_reviewed": already_reviewed,
+        "is_liked": is_liked,
     })
+
+
+# Client: mark or unmark a movie as liked
+@login_required
+@require_POST
+def toggle_like_movie(request, pk):
+    movie = get_object_or_404(Movie, pk=pk)
+    liked = LikedMovie.objects.filter(user=request.user, movie=movie).first()
+
+    if liked:
+        liked.delete()
+        if movie.likes_count > 0:
+            movie.likes_count -= 1
+            movie.save(update_fields=["likes_count"])
+        messages.info(request, f"Removed \"{movie.title}\" from favourites.")
+    else:
+        LikedMovie.objects.create(user=request.user, movie=movie)
+        movie.likes_count += 1
+        movie.save(update_fields=["likes_count"])
+        messages.success(request, f"Added \"{movie.title}\" to favourites!")
+
+    return redirect("movie_detail", pk=movie.pk)
 
 
 def tvshow_detail(request, pk):

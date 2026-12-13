@@ -1,5 +1,5 @@
 from django import forms
-from .models import Profile, Comment, Movie, Genre, PersonRole
+from .models import Profile, Comment, Movie, Genre, PersonRole, Discount
 from django.contrib.auth.models import User
 
 
@@ -75,3 +75,43 @@ PersonRoleFormSet = forms.inlineformset_factory(
     extra=2,
     can_delete=True,
 )
+
+
+# Form for admin to add a discount code
+class DiscountForm(forms.ModelForm):
+    class Meta:
+        model = Discount
+        fields = ["code", "percent", "valid_from", "valid_to"]
+        widgets = {
+            "valid_from": forms.DateInput(attrs={"type": "date"}),
+            "valid_to": forms.DateInput(attrs={"type": "date"}),
+        }
+        labels = {
+            "code": "Discount code",
+            "percent": "Discount (%)",
+            "valid_from": "Valid from",
+            "valid_to": "Valid until",
+        }
+
+    def clean_code(self):
+        code = self.cleaned_data["code"].strip()
+        if Discount.objects.filter(code__iexact=code).exists():
+            raise forms.ValidationError("This discount code already exists.")
+        return code
+
+    def clean(self):
+        cleaned = super().clean()
+        start = cleaned.get("valid_from")
+        end = cleaned.get("valid_to")
+        if start and end and end < start:
+            raise forms.ValidationError("End date cannot be earlier than start date.")
+        return cleaned
+
+
+# Form for client to enter a discount code
+class ApplyDiscountForm(forms.Form):
+    code = forms.CharField(
+        max_length=50,
+        label="Discount code",
+        widget=forms.TextInput(attrs={"placeholder": "Enter discount code"}),
+    )

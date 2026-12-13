@@ -1,3 +1,99 @@
+from datetime import timedelta
+from decimal import Decimal
+from django.contrib.auth.models import User
+from django.core.management import call_command
 from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+from .models import Genre, Movie, LikedMovie, RecommendedMovie, Cart, Order, Discount
 
-# Create your tests here.
+
+class FiveTasksTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="client", password="password123")
+        self.admin = User.objects.create_user(
+            username="admin", password="password123", is_staff=True
+        )
+        self.genre = Genre.objects.create(name="Action")
+        self.movie1 = Movie.objects.create(title="Die Hard", year=1988, rating=Decimal("8.2"))
+        self.movie2 = Movie.objects.create(title="Terminator", year=1984, rating=Decimal("8.1"))
+        self.movie1.genres.add(self.genre)
+        self.movie2.genres.add(self.genre)
+
+    def test_like_movie(self):
+        self.client.login(username="client", password="password123")
+        url = reverse("toggle_like_movie", args=[self.movie1.pk])
+
+        self.client.post(url)
+        self.movie1.refresh_from_db()
+        self.assertTrue(LikedMovie.objects.filter(user=self.user, movie=self.movie1).exists())
+        self.assertEqual(self.movie1.likes_count, 1)
+
+        self.client.post(url)
+        self.movie1.refresh_from_db()
+        self.assertFalse(LikedMovie.objects.filter(user=self.user, movie=self.movie1).exists())
+        self.assertEqual(self.movie1.likes_count, 0)
+
+    def test_generate_recommendations(self):
+        LikedMovie.objects.create(user=self.user, movie=self.movie1)
+        call_command("generate_recommendations")
+
+        recs = RecommendedMovie.objects.filter(user=self.user)
+        self.assertEqual(recs.count(), 1)
+        self.assertEqual(recs.first().movie, self.movie2)
+
+    def test_admin_add_discount(self):
+        self.client.login(username="admin", password="password123")
+        today = timezone.localdate()
+        data = {
+            "code": "RETRO20",
+            "percent": 20,
+            "valid_from": today,
+            "valid_to": today + timedelta(days=7),
+        }
+        res = self.client.post(reverse("discount_add"), data)
+        self.assertEqual(res.status_code, 302)
+        self.assertTrue(Discount.objects.filter(code="RETRO20").exists())
+
+        # Duplicate code should fail validation
+        res2 = self.client.post(reverse("discount_add"), data)
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(Discount.objects.filter(code="RETRO20").count(), 1)
+
+    def test_apply_discount_and_order_history(self):
+        self.client.login(username="client", password="password123")
+        today = timezone.localdate()
+        Discount.objects.create(
+            code="SAVE10",
+            percent=10,
+            valid_from=today - timedelta(days=1),
+            valid_to=today + timedelta(days=5),
+        )
+        Discount.objects.create(
+            code="OLD50",
+            percent=50,
+            valid_from=today - timedelta(days=10),
+            valid_to=today - timedelta(days=2),
+        )
+
+        # Add movie to cart and create order
+        self.client.post(reverse("add_to_cart", args=[self.movie1.pk]))
+        self.client.post(reverse("order"), {"action": "create_order"})
+        user_order = Order.objects.get(user=self.user)
+        self.assertEqual(user_order.total, Decimal("9.99"))
+
+        # Expired code should not change total
+        self.client.post(reverse("discount_apply", args=[user_order.pk]), {"code": "OLD50"})
+        user_order.refresh_from_db()
+        self.assertEqual(user_order.total, Decimal("9.99"))
+
+        # Valid code should reduce total by 10%
+        self.client.post(reverse("discount_apply", args=[user_order.pk]), {"code": "SAVE10"})
+        user_order.refresh_from_db()
+        self.assertEqual(user_order.total, Decimal("8.99"))
+
+        # Order history should display the order
+        res = self.client.get(reverse("history"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, f"#{user_order.order_number}")
+        self.assertContains(res, "SAVE10")
