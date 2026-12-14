@@ -232,6 +232,7 @@ class RecommendedMovie(models.Model):
 class Cart(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="carts")
     movies = models.ManyToManyField(Movie, blank=True, related_name="carts")
+    tvshows = models.ManyToManyField(TvShow, blank=True, related_name="carts")
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     quantity = models.PositiveIntegerField(default=0)
     is_ordered = models.BooleanField(default=False)
@@ -248,6 +249,11 @@ class Order(models.Model):
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     created_at = models.DateField(default=timezone.now)
     status = models.CharField(max_length=50, default="Pending")
+    email = models.EmailField(blank=True)
+    is_gift = models.BooleanField(default=False)
+    gift_email = models.EmailField(blank=True)
+    paypal_order_id = models.CharField(max_length=50, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"Order #{self.order_number} ({self.user.username})"

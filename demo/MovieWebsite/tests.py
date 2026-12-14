@@ -1,11 +1,13 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import Mock, patch
 from django.contrib.auth.models import User
+from django.core import mail
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
-from .models import Genre, Movie, LikedMovie, RecommendedMovie, Cart, Order, Discount
+from .models import Genre, Movie, TvShow, LikedMovie, RecommendedMovie, Cart, Order, Discount
 
 
 class FiveTasksTests(TestCase):
@@ -78,7 +80,7 @@ class FiveTasksTests(TestCase):
 
         # Add movie to cart and create order
         self.client.post(reverse("add_to_cart", args=[self.movie1.pk]))
-        self.client.post(reverse("order"), {"action": "create_order"})
+        self.client.post(reverse("create_order"))
         user_order = Order.objects.get(user=self.user)
         self.assertEqual(user_order.total, Decimal("9.99"))
 

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container my-4">
+    <div class="card border-danger">
+        <div class="card-body">
+            <h4 class="card-title">Remove from cart?</h4>
+            <p>Remove <strong>{{ item.title }}</strong> from your cart?</p>
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger"> Yes, remove</button>
+                <a href="{% url 'order' %}" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
