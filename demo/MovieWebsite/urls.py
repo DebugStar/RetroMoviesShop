@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from .valdikliai import administravimo_valdiklis, naudotojo_valdiklis
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -16,7 +17,14 @@ urlpatterns = [
     path("Users/", views.userslist, name="userslist"),
     path("Order/", views.order, name="order"),
     path("Order/<int:order_id>/discount/", views.discount_apply, name="discount_apply"),
-    path("Subscriptions/", views.subscriptions, name="subscriptions"),
+
+    path("Subscriptions/", naudotojo_valdiklis.prenumeratos_planu_sarasas, name="subscriptions"),
+    path("Subscriptions/plans/add/", administravimo_valdiklis.prenumeratos_plano_kurimas, name="subscription_plan_add"),
+    path("Subscriptions/plans/<int:pk>/edit/", administravimo_valdiklis.prenumeratos_plano_redagavimas, name="subscription_plan_edit"),
+    path("Subscriptions/<int:plano_id>/pay/", naudotojo_valdiklis.prenumeratos_plano_uzsakymas, name="subscription_pay"),
+    path("Subscriptions/<int:plano_id>/pay/return/", naudotojo_valdiklis.prenumeratos_mokejimo_grizimas, name="subscription_pay_return"),   
+    path("Subscriptions/<int:plano_id>/pay/cancel/", naudotojo_valdiklis.prenumeratos_mokejimo_atsaukimas, name="subscription_pay_cancel"), 
+    
     path("AdminPanel/", views.admin_panel, name="admin_panel"),
     path("AdminPanel/Movies/", views.movie_manage, name="movie_manage"),
     path("AdminPanel/Movies/<int:pk>/edit/", views.movie_edit, name="movie_edit"),

@@ -284,3 +284,4 @@ class Discount(models.Model):
     def __str__(self):
         return f"{self.code} ({self.percent}%)"
 
+from .modeliai import Mokejimas, Prenumerata, PrenumeratosPlanas, Raiska  # noqa: E402,F401  Prenumeratų posistemė

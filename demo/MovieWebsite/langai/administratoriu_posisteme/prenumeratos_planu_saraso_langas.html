@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% comment %}
+  «boundary» Prenumeratos planų sąrašo langas (Administratorių posistemė) – 3.2 pav.
+  Iš čia administratorius pereina į Prenumeratos plano kūrimo ir redagavimo langus (3.36 pav.).
+{% endcomment %}
+{% block content %}
+<div class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Subscription plans</h1>
+    <a class="btn btn-success" href="{% url 'subscription_plan_add' %}">Create plan</a>
+  </div>
+
+  {% if planai %}
+    <table class="table table-striped align-middle">
+      <thead>
+        <tr>
+          <th>Name</th><th>Price</th><th>Duration (days)</th><th>Maximum resolution</th>
+          <th>Created by</th><th>Subscriptions</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for planas in planai %}
+          <tr>
+            <td>{{ planas.pavadinimas }}</td>
+            <td>{{ planas.kaina }} €</td>
+            <td>{{ planas.trukme_dienomis }}</td>
+            <td>{{ planas.maksimali_raiska|default:"not limited" }}</td>
+            <td>{{ planas.administratorius }}</td>
+            <td>{{ planas.prenumeratu_skaicius }}</td>
+            <td class="text-right"><a class="btn btn-sm btn-outline-primary" href="{% url 'subscription_plan_edit' planas.pk %}">Edit</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="alert alert-info">There are no subscription plans at the moment.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -50,3 +50,5 @@ admin.site.register(RecommendedMovie)
 admin.site.register(Cart)
 admin.site.register(Order)
 admin.site.register(Discount)
+
+from . import prenumeratos_admin  # noqa: E402,F401  Prenumeratų posistemė

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{# «boundary» Prenumeratos plano kūrimo langas – PA „Sukurti prenumeratos planą“ (2.27, 3.3 pav.) #}
+{% block content %}
+<div class="container my-4" style="max-width: 560px;">
+  <h1 class="mb-3">Create subscription plan</h1>
+  {% include "administratoriu_posisteme/_prenumeratos_plano_forma.html" with mygtukas="Create" %}
+</div>
+{% endblock %}

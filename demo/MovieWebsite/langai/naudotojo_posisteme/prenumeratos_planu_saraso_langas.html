@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% comment %}
+  «boundary» Prenumeratos planų sąrašo langas (Naudotojo posistemė) – PA „Peržiūrėti prenumeratos
+  planų sąrašą“ (2.29 pav.). Iš čia klientas pereina į Mokėjimo langą (navigavimo planas 3.36 pav.).
+{% endcomment %}
+{% block content %}
+<div class="container my-4">
+  <h1 class="mb-3">Subscription plans</h1>
+
+  {% if galiojanti_iki %}
+    <div class="alert alert-success">Your subscription is active until <strong>{{ galiojanti_iki|date:"Y-m-d" }}</strong>.
+      Ordering another plan will extend it.</div>
+  {% endif %}
+
+  {% if planai %}
+    <div class="row">
+      {% for planas in planai %}
+        <div class="col-md-4 mb-3">
+          <div class="card h-100 shadow-sm">
+            <div class="card-body d-flex flex-column">
+              <h5 class="card-title">{{ planas.pavadinimas }}</h5>
+              <p class="h2 mb-2">{{ planas.kaina }} €</p>
+              <ul class="list-unstyled mb-4">
+                <li>Duration: {{ planas.trukme_dienomis }} day{{ planas.trukme_dienomis|pluralize }}</li>
+                <li>Maximum resolution: {{ planas.maksimali_raiska|default:"not limited" }}</li>
+              </ul>
+              {% if user.is_authenticated %}
+                <a class="btn btn-primary mt-auto" href="{% url 'subscription_pay' planas.pk %}">Choose plan</a>
+              {% else %}
+                <a class="btn btn-outline-primary mt-auto" href="{% url 'login' %}?next={% url 'subscription_pay' planas.pk %}">Log in to choose</a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-info">There are no subscription plans at the moment.</div>
+  {% endif %}
+</div>
+{% endblock %}

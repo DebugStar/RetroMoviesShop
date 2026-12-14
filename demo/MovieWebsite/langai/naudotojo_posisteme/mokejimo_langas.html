@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% comment %}
+  «boundary» Mokėjimo langas (Naudotojo posistemė) prenumeratos planui apmokėti – PA „Užsakyti
+  prenumeratos planą“ (2.30 pav.). Mokėjimą vykdo PayPal sąsaja.
+{% endcomment %}
+{% block content %}
+<div class="container my-4" style="max-width: 640px;">
+  <h1 class="mb-3">Payment</h1>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <h5 class="card-title">Subscription plan: {{ planas.pavadinimas }}</h5>
+      <ul class="list-unstyled mb-0">
+        <li>Duration: {{ planas.trukme_dienomis }} day{{ planas.trukme_dienomis|pluralize }}</li>
+        <li>Maximum resolution: {{ planas.maksimali_raiska|default:"not limited" }}</li>
+        <li>Subscription period: {{ pradzia|date:"Y-m-d" }} – {{ pabaiga|date:"Y-m-d" }}</li>
+      </ul>
+    </div>
+  </div>
+  <form method="post" action="{% url 'subscription_pay' planas.pk %}">
+    {% csrf_token %}
+    <p class="h4">Total: <strong>{{ suma }} €</strong></p>
+    <button type="submit" class="btn btn-primary">Pay with PayPal</button>
+    <a class="btn btn-secondary" href="{% url 'subscriptions' %}">Back</a>
+  </form>
+</div>
+{% endblock %}

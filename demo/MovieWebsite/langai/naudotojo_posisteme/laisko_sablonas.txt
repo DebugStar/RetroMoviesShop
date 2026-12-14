@@ -1,0 +1,13 @@
+{% autoescape off %}Hello {{ naudotojas.get_short_name }},
+
+thank you for your payment. Your subscription is confirmed.
+
+Plan: {{ prenumerata.planas.pavadinimas }}
+Price: {{ prenumerata.mokejimas.suma }} {{ prenumerata.mokejimas.valiuta }}
+Valid from: {{ prenumerata.pradzios_data|date:"Y-m-d" }}
+Valid until: {{ prenumerata.pabaigos_data|date:"Y-m-d" }}
+Order date: {{ prenumerata.uzsakymo_data|date:"Y-m-d" }}
+PayPal transaction: {{ prenumerata.mokejimas.transakcijos_numeris }}
+
+Retro Movie Shop
+{% endautoescape %}

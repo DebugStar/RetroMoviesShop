@@ -1,0 +1,13 @@
+{# Bendra Prenumeratos plano kūrimo ir redagavimo langų forma #}
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for field in form %}
+    <div class="mb-3">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    </div>
+  {% endfor %}
+  <button type="submit" class="btn btn-primary">{{ mygtukas }}</button>
+  <a class="btn btn-secondary" href="{% url 'subscriptions' %}">Cancel</a>
+</form>
