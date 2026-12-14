@@ -8,7 +8,7 @@ from .models import (
 )
 from .forms import (
     ProfileForm, UserForm, CommentForm, MovieForm, GenreForm,
-    PersonRoleFormSet, DiscountForm, ApplyDiscountForm,
+    PersonRoleFormSet, DiscountForm, ApplyDiscountForm, OrderEditForm,
 )
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
@@ -17,10 +17,13 @@ from django.views.decorators.http import require_POST
 from django.db.models import Avg, Count, Q, F
 from django.db import transaction
 from django.utils import timezone
+from django.urls import reverse
 from .models import Genre
 from .search import search_movies, apply_filters, apply_sort, SORT_OPTIONS
+from . import paypal
 
 MOVIE_PRICE = Decimal("9.99")
+TVSHOW_PRICE = Decimal("9.99")
 
 # Create your views here.
 def home(request):
@@ -180,75 +183,297 @@ def _get_active_cart(user):
     return cart
 
 
+def _update_cart_totals(cart):
+    movies_count = cart.movies.count()
+    tvshows_count = cart.tvshows.count()
+    cart.quantity = movies_count + tvshows_count
+    cart.total = MOVIE_PRICE * movies_count + TVSHOW_PRICE * tvshows_count
+    cart.save()
+
+
 # Client: add movie to active cart
 @login_required
 @require_POST
 def add_to_cart(request, pk):
-    movie = get_object_or_404(Movie, pk=pk)
-    cart = _get_active_cart(request.user)
+    movie = Movie.objects.filter(pk=pk).first()
 
+    if movie is None:
+        messages.error(request, "This movie does not exist.")
+        return redirect("movies")
+
+    cart = _get_active_cart(request.user)
     if cart.movies.filter(pk=movie.pk).exists():
         messages.info(request, f"\"{movie.title}\" is already in your cart.")
     else:
         cart.movies.add(movie)
-        cart.quantity = cart.movies.count()
-        cart.total = MOVIE_PRICE * cart.quantity
-        cart.save()
+        _update_cart_totals(cart)
         messages.success(request, f"\"{movie.title}\" added to your cart.")
 
-    return redirect("movie_detail", pk=movie.pk)
+    return redirect("order")
+
+# Client: remove movie from active cart
+@login_required
+def remove_from_cart(request, pk):
+    cart = _get_active_cart(request.user)
+    movie = cart.movies.filter(pk=pk).first()
+
+    if movie is None:
+        messages.error(request, "This movie is not in your cart.")
+        return redirect("order")
+
+    if request.method == "POST":
+        cart.movies.remove(movie)
+        _update_cart_totals(cart)
+        messages.success(request, f"\"{movie.title}\" removed from your cart.")
+        return redirect("order")
+
+    return render(request, "cart_remove_confirm.html", {"item": movie})
 
 
-# Client: cart and checkout / payment window
+# Client: add TV show to active cart
+@login_required
+@require_POST
+def add_tvshow_to_cart(request, pk):
+    tvshow = TvShow.objects.filter(pk=pk).first()
+
+    if tvshow is None:
+        messages.error(request, "This TV show does not exist.")
+        return redirect("tvshows")
+
+    cart = _get_active_cart(request.user)
+    if cart.tvshows.filter(pk=tvshow.pk).exists():
+        messages.info(request, f"\"{tvshow.title}\" is already in your cart.")
+    else:
+        cart.tvshows.add(tvshow)
+        _update_cart_totals(cart)
+        messages.success(request, f"\"{tvshow.title}\" added to your cart.")
+
+    return redirect("order")
+
+
+# Client: remove TV show from active cart
+@login_required
+def remove_tvshow_from_cart(request, pk):
+    cart = _get_active_cart(request.user)
+    tvshow = cart.tvshows.filter(pk=pk).first()
+
+    if tvshow is None:
+        messages.error(request, "This TV show is not in your cart.")
+        return redirect("order")
+
+    if request.method == "POST":
+        cart.tvshows.remove(tvshow)
+        _update_cart_totals(cart)
+        messages.success(request, f"\"{tvshow.title}\" removed from your cart.")
+        return redirect("order")
+
+    return render(request, "cart_remove_confirm.html", {"item": tvshow})
+
+@login_required
+@require_POST
+def create_order(request):
+    cart = _get_active_cart(request.user)
+
+    if cart.quantity == 0:
+        messages.error(request, "Your cart is empty.")
+        return redirect("order")
+
+    with transaction.atomic():
+        last_order = Order.objects.order_by("-order_number").first()
+        next_number = (last_order.order_number + 1) if last_order else 1001
+
+        # Remove previous pending order (deleting its cart deletes the order too)
+        Cart.objects.filter(order__user=request.user, order__status="Pending").delete()
+
+        new_order = Order(
+            user=request.user,
+            cart=cart,
+            order_number=next_number,
+            total=cart.total,
+            status="Pending",
+            email=request.user.email,
+        )
+        new_order.save()
+
+        cart.is_ordered = True
+        cart.save(update_fields=["is_ordered"])
+
+    messages.success(request, f"Order #{next_number} created. You can apply a discount code or pay.")
+    return redirect("order")
+
+# Client: edit a pending order
+@login_required
+def order_edit(request, order_id):
+    user_order = get_object_or_404(Order, pk=order_id, user=request.user)
+
+    if user_order.status != "Pending":
+        messages.error(request, "Only pending orders can be edited.")
+        return redirect("order")
+
+    if request.method == "POST":
+        form = OrderEditForm(request.POST, instance=user_order)
+
+        movie_ids = [i for i in request.POST.getlist("movies") if i.isdigit()]
+        tvshow_ids = [i for i in request.POST.getlist("tvshows") if i.isdigit()]
+        selected_movies = list(user_order.cart.movies.filter(pk__in=movie_ids))
+        selected_tvshows = list(user_order.cart.tvshows.filter(pk__in=tvshow_ids))
+
+        if not selected_movies and not selected_tvshows:
+            form.add_error(None, "An order must contain at least one movie or TV show.")
+
+        if form.is_valid():
+            with transaction.atomic():
+                user_order = form.save(commit=False)
+
+                cart = user_order.cart
+                cart.movies.set(selected_movies)
+                cart.tvshows.set(selected_tvshows)
+                _update_cart_totals(cart)
+
+                total = cart.total
+                if hasattr(user_order, "discount"):
+                    multiplier = Decimal(str(1 - user_order.discount.percent / 100))
+                    total = (total * multiplier).quantize(Decimal("0.01"))
+                user_order.total = total
+                user_order.save()
+
+            messages.success(request, f"Order #{user_order.order_number} updated.")
+            return redirect("order")
+
+        messages.error(request, "Order data is invalid.")
+    else:
+        form = OrderEditForm(instance=user_order)
+
+    return render(request, "order_edit.html", {"form": form, "order": user_order})
+
+
+# Client: see order details
 @login_required
 def order(request):
     cart = _get_active_cart(request.user)
     pending_order = (
         Order.objects.filter(user=request.user, status="Pending")
         .select_related("cart", "discount")
-        .prefetch_related("cart__movies")
+        .prefetch_related("cart__movies", "cart__tvshows")
         .first()
     )
-
-    if request.method == "POST":
-        action = request.POST.get("action")
-
-        if action == "remove":
-            movie_id = request.POST.get("movie_id")
-            cart.movies.remove(movie_id)
-            cart.quantity = cart.movies.count()
-            cart.total = MOVIE_PRICE * cart.quantity
-            cart.save()
-            messages.success(request, "Movie removed from cart.")
-            return redirect("order")
-
-        if action == "create_order" and cart.quantity > 0 and pending_order is None:
-            last_order = Order.objects.order_by("-order_number").first()
-            next_number = (last_order.order_number + 1) if last_order else 1001
-            cart.is_ordered = True
-            cart.save()
-            Order.objects.create(
-                user=request.user,
-                cart=cart,
-                order_number=next_number,
-                total=cart.total,
-                status="Pending",
-            )
-            messages.success(request, f"Order #{next_number} created. You can apply a discount code or pay.")
-            return redirect("order")
-
-        if action == "pay" and pending_order is not None:
-            pending_order.status = "Paid"
-            pending_order.save(update_fields=["status"])
-            messages.success(request, f"Order #{pending_order.order_number} has been paid!")
-            return redirect("history")
 
     return render(request, "order.html", {
         "cart": cart,
         "cart_movies": cart.movies.all(),
+        "cart_tvshows": cart.tvshows.all(),
         "pending_order": pending_order,
         "movie_price": MOVIE_PRICE,
+        "tvshow_price": TVSHOW_PRICE,
     })
+
+
+def _check_payment_data(user_order):
+    if not user_order.cart.movies.exists() and not user_order.cart.tvshows.exists():
+        return "Your order is empty."
+    if not user_order.email:
+        return "Add your email to the order (Edit order)."
+    return None
+
+
+def _complete_payment(user_order):
+    # 7. Update order data (paid)
+    user_order.status = "Paid"
+    user_order.paid_at = timezone.now()
+    user_order.save(update_fields=["status", "paid_at"])
+
+
+def _paid_message(request, user_order):
+    messages.success(request, f"Order #{user_order.order_number} has been paid! Here is your invoice.")
+
+
+# Client: pay for a pending order
+@login_required
+def order_pay(request, order_id):
+    user_order = get_object_or_404(Order, pk=order_id, user=request.user)
+
+    if user_order.status != "Pending":
+        messages.info(request, "This order is already paid.")
+        return redirect("order_invoice", order_id=user_order.pk)
+
+    if request.method == "POST":
+        error = _check_payment_data(user_order)
+        if error:
+            messages.error(request, error)
+            return redirect("order_pay", order_id=user_order.pk)
+
+        if user_order.total <= 0:
+            _complete_payment(user_order)
+            _paid_message(request, user_order)
+            return redirect("order_invoice", order_id=user_order.pk)
+
+        try:
+            paypal_order_id, approve_url = paypal.create_payment(
+                user_order,
+                return_url=request.build_absolute_uri(reverse("order_pay_return", args=[user_order.pk])),
+                cancel_url=request.build_absolute_uri(reverse("order_pay_cancel", args=[user_order.pk])),
+            )
+        except paypal.PayPalError as e:
+            messages.error(request, str(e))
+            return redirect("order_pay", order_id=user_order.pk)
+
+        user_order.paypal_order_id = paypal_order_id
+        user_order.save(update_fields=["paypal_order_id"])
+
+        return redirect(approve_url)
+
+    return render(request, "order_pay.html", {
+        "order": user_order,
+        "movie_price": MOVIE_PRICE,
+        "tvshow_price": TVSHOW_PRICE,
+    })
+
+
+@login_required
+def order_pay_return(request, order_id):
+    user_order = get_object_or_404(Order, pk=order_id, user=request.user)
+    paypal_order_id = request.GET.get("token", "")
+
+    if (
+        user_order.status != "Pending"
+        or not paypal_order_id
+        or paypal_order_id != user_order.paypal_order_id
+    ):
+        messages.error(request, "Invalid payment.")
+        return redirect("order")
+
+    try:
+        paypal.capture_payment(paypal_order_id, user_order.total)
+    except paypal.PayPalError as e:
+        messages.error(request, str(e))
+        return redirect("order_pay", order_id=user_order.pk)
+
+    _complete_payment(user_order)
+    _paid_message(request, user_order)
+    return redirect("order_invoice", order_id=user_order.pk)
+
+
+# Client: see invoice of a paid order
+@login_required
+def order_invoice(request, order_id):
+    user_order = get_object_or_404(Order, pk=order_id, user=request.user, status="Paid")
+    return render(request, "order_invoice.html", {
+        "order": user_order,
+        "movies": user_order.cart.movies.all(),
+        "tvshows": user_order.cart.tvshows.all(),
+        "discount": getattr(user_order, "discount", None),
+        "movie_price": MOVIE_PRICE,
+        "tvshow_price": TVSHOW_PRICE,
+        "subtotal": user_order.cart.total,
+        "discount_amount": user_order.cart.total - user_order.total,
+    })
+
+
+@login_required
+def order_pay_cancel(request, order_id):
+    user_order = get_object_or_404(Order, pk=order_id, user=request.user)
+    messages.info(request, "Payment was cancelled.")
+    return redirect("order_pay", order_id=user_order.pk)
 
 
 # Client: apply a discount code to a pending order

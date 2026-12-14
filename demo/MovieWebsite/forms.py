@@ -1,5 +1,5 @@
 from django import forms
-from .models import Profile, Comment, Movie, Genre, PersonRole, Discount
+from .models import Profile, Comment, Movie, Genre, PersonRole, Discount, Order
 from django.contrib.auth.models import User
 
 
@@ -115,3 +115,25 @@ class ApplyDiscountForm(forms.Form):
         label="Discount code",
         widget=forms.TextInput(attrs={"placeholder": "Enter discount code"}),
     )
+
+
+class OrderEditForm(forms.ModelForm):
+    email = forms.EmailField(label="Email")
+
+    class Meta:
+        model = Order
+        fields = ["email", "is_gift", "gift_email"]
+        labels = {
+            "is_gift": "This is a gift",
+            "gift_email": "Gift recipient's email",
+        }
+
+    def clean_gift_email(self):
+        is_gift = self.cleaned_data.get("is_gift")
+        gift_email = self.cleaned_data.get("gift_email")
+
+        if not is_gift:
+            return ""
+        if not gift_email:
+            raise forms.ValidationError("Enter the gift recipient's email.")
+        return gift_email

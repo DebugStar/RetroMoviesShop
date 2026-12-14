@@ -40,7 +40,15 @@ pip install -r requirements.txt
 
 ```
 TMDB_TOKEN=(here goes the token)
+PAYPAL_CLIENT_ID=(PayPal sandbox Client ID)
+PAYPAL_CLIENT_SECRET=(PayPal sandbox Secret)
 ```
+
+The PayPal keys are needed only for paying for orders. To get them:
+
+- Log in at https://developer.paypal.com (any PayPal account, or sign up for free).
+- Open **Apps & Credentials**, switch to **Sandbox**, click **Create App** (type **Merchant**) and copy the **Client ID** and **Secret**.
+- To pay on the PayPal page, use the **Personal** test account from **Testing Tools > Sandbox Accounts** (**... > View/Edit account** shows its email and password). No real money is charged.
 
 6. Set up the database and import the data:
 

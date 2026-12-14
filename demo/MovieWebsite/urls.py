@@ -32,5 +32,14 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("MovieStatistics/", views.movie_statistics, name="movie_statistics"),
     path(
-    "comments/<int:pk>/edit/",views.edit_comment,name="edit_comment")
+    "comments/<int:pk>/edit/",views.edit_comment,name="edit_comment"),
+    path("cart/<int:pk>/remove/", views.remove_from_cart, name="remove_from_cart"),
+    path("TvShows/<int:pk>/add-to-cart/", views.add_tvshow_to_cart, name="add_tvshow_to_cart"),
+    path("cart/tvshow/<int:pk>/remove/", views.remove_tvshow_from_cart, name="remove_tvshow_from_cart"),
+    path("Order/create/", views.create_order, name="create_order"),
+    path("Order/<int:order_id>/edit/", views.order_edit, name="order_edit"),
+    path("Order/<int:order_id>/pay/", views.order_pay, name="order_pay"),
+    path("Order/<int:order_id>/pay/return/", views.order_pay_return, name="order_pay_return"),
+    path("Order/<int:order_id>/pay/cancel/", views.order_pay_cancel, name="order_pay_cancel"),
+    path("Order/<int:order_id>/invoice/", views.order_invoice, name="order_invoice"),
 ]
