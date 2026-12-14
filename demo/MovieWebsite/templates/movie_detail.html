@@ -182,6 +182,16 @@
                 {% endif %}
 
                 <div class="text-right">
+                    {% if user.is_staff or perms.MovieWebsite.can_block_users %}
+                        <form method="post"
+                              action="{% url 'toggle_hide_comment' comment.pk %}"
+                              class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                {% if comment.is_hidden %}Unhide{% else %}Hide{% endif %}
+                            </button>
+                        </form>
+                    {% endif %}
                     {% if user == comment.user %}
                         <button type="button"
                                 class="btn btn-sm btn-outline-primary mr-2"
