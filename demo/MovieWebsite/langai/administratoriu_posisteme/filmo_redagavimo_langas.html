@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block content %}
+<div class="container my-4">
+    <a href="{% url 'movie_manage' %}" class="btn btn-link px-0 mb-2">&laquo; Manage movies</a>
+    <h1 class="mb-4">Edit movie: {{ movie.title }}</h1>
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="row">
+            <div class="col-md-8">
+                {{ form|crispy }}
+
+                <h4 class="mt-4">Cast and crew</h4>
+                <p class="text-muted small">
+                    People are added in the <a href="{% url 'admin:MovieWebsite_asmuo_add' %}" target="_blank">Django admin</a>.
+                    Tick "Delete" to remove a role.
+                </p>
+                {{ formset.management_form }}
+                {{ formset.non_form_errors }}
+                <table class="table table-sm">
+                    <thead>
+                        <tr><th>Person</th><th>Role</th><th>Character</th><th>Delete</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for f in formset %}
+                            <tr>
+                                <td>{{ f.id }}{{ f.person }}{{ f.person.errors }}</td>
+                                <td>{{ f.role }}{{ f.role.errors }}</td>
+                                <td>{{ f.character_name }}</td>
+                                <td>{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <button type="submit" class="btn btn-success">Save</button>
+                <a href="{% url 'movie_manage' %}" class="btn btn-secondary">Cancel</a>
+            </div>
+            <div class="col-md-4">
+                    {% if movie.poster_path %}
+                        <img src="https://image.tmdb.org/t/p/w500{{ movie.poster_path }}" class="img-fluid rounded mb-3" alt="{{ movie.title }}">
+                    {% endif %}
+                    <ul class="list-unstyled text-muted small">
+                        <li>Added: {{ movie.added_at|date:"Y-m-d" }}</li>
+                        <li>Added by: {{ movie.added_by|default:"TMDb import" }}</li>
+                        <li>Likes: {{ movie.likes_count }}</li>
+                    </ul>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

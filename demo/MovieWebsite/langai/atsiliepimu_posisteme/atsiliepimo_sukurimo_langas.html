@@ -1,0 +1,58 @@
+{# Atsiliepimo sukūrimo langas – rodomas filmo peržiūros lange #}
+        {% if user.is_authenticated and already_reviewed %}
+            <div class="alert alert-info">
+                You have already reviewed this movie.
+                You can edit or delete your existing review below.
+            </div>
+
+        {% elif user.is_authenticated %}
+            <div class="card mb-4">
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <label class="d-block mb-2">
+                            Your rating (1–10)
+                        </label>
+
+                        {{ form.rating }}
+
+                        <div class="star-rating mb-2" id="star-rating">
+                            {% for value, label in form.fields.rating.choices %}
+                                {% if value %}
+                                    <button type="button"
+                                            class="rating-star"
+                                            data-value="{{ value }}"
+                                            aria-label="Rate {{ value }} out of 10">
+                                        ★
+                                    </button>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+
+                        <small id="rating-label" class="text-muted d-block mb-3">
+                            Select a rating from 1 to 10
+                        </small>
+
+                        {{ form.rating.errors }}
+
+                        <div class="form-group">
+                            {{ form.text }}
+                            {{ form.text.errors }}
+                        </div>
+
+                        <div class="text-right mt-2">
+                            <button type="submit" class="btn btn-primary">
+                                Post comment
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        {% else %}
+            <div class="alert alert-light border mb-4">
+                <a href="{% url 'login' %}">Log in</a> to leave a comment.
+            </div>
+        {% endif %}
+

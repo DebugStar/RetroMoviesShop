@@ -1,13 +1,16 @@
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import Mock, patch
-from django.contrib.auth.models import User
+from datetime import date
+from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
-from .models import Genre, Movie, TvShow, LikedMovie, RecommendedMovie, Cart, Order, Discount
+from .models import Zanras, Filmas, PatinkantisFilmas, Rekomendacija, Krepselis, Uzsakymas, Nuolaida, Klientas
+
+User = get_user_model()
 
 
 class FiveTasksTests(TestCase):
@@ -16,9 +19,9 @@ class FiveTasksTests(TestCase):
         self.admin = User.objects.create_user(
             username="admin", password="password123", is_staff=True
         )
-        self.genre = Genre.objects.create(name="Action")
-        self.movie1 = Movie.objects.create(title="Die Hard", year=1988, rating=Decimal("8.2"))
-        self.movie2 = Movie.objects.create(title="Terminator", year=1984, rating=Decimal("8.1"))
+        self.genre = Zanras.objects.create(name="Action")
+        self.movie1 = Filmas.objects.create(title="Die Hard", release_date=date(1988, 7, 15), rating=Decimal("8.2"))
+        self.movie2 = Filmas.objects.create(title="Terminator", release_date=date(1984, 10, 26), rating=Decimal("8.1"))
         self.movie1.genres.add(self.genre)
         self.movie2.genres.add(self.genre)
 
@@ -28,19 +31,19 @@ class FiveTasksTests(TestCase):
 
         self.client.post(url)
         self.movie1.refresh_from_db()
-        self.assertTrue(LikedMovie.objects.filter(user=self.user, movie=self.movie1).exists())
+        self.assertTrue(PatinkantisFilmas.objects.filter(user=self.user, movie=self.movie1).exists())
         self.assertEqual(self.movie1.likes_count, 1)
 
         self.client.post(url)
         self.movie1.refresh_from_db()
-        self.assertFalse(LikedMovie.objects.filter(user=self.user, movie=self.movie1).exists())
+        self.assertFalse(PatinkantisFilmas.objects.filter(user=self.user, movie=self.movie1).exists())
         self.assertEqual(self.movie1.likes_count, 0)
 
     def test_generate_recommendations(self):
-        LikedMovie.objects.create(user=self.user, movie=self.movie1)
+        PatinkantisFilmas.objects.create(user=Klientas.objects.get(pk=self.user.pk), movie=self.movie1)
         call_command("generate_recommendations")
 
-        recs = RecommendedMovie.objects.filter(user=self.user)
+        recs = Rekomendacija.objects.filter(user=self.user)
         self.assertEqual(recs.count(), 1)
         self.assertEqual(recs.first().movie, self.movie2)
 
@@ -55,23 +58,23 @@ class FiveTasksTests(TestCase):
         }
         res = self.client.post(reverse("discount_add"), data)
         self.assertEqual(res.status_code, 302)
-        self.assertTrue(Discount.objects.filter(code="RETRO20").exists())
+        self.assertTrue(Nuolaida.objects.filter(code="RETRO20").exists())
 
         # Duplicate code should fail validation
         res2 = self.client.post(reverse("discount_add"), data)
         self.assertEqual(res2.status_code, 200)
-        self.assertEqual(Discount.objects.filter(code="RETRO20").count(), 1)
+        self.assertEqual(Nuolaida.objects.filter(code="RETRO20").count(), 1)
 
     def test_apply_discount_and_order_history(self):
         self.client.login(username="client", password="password123")
         today = timezone.localdate()
-        Discount.objects.create(
+        Nuolaida.objects.create(
             code="SAVE10",
             percent=10,
             valid_from=today - timedelta(days=1),
             valid_to=today + timedelta(days=5),
         )
-        Discount.objects.create(
+        Nuolaida.objects.create(
             code="OLD50",
             percent=50,
             valid_from=today - timedelta(days=10),
@@ -81,7 +84,7 @@ class FiveTasksTests(TestCase):
         # Add movie to cart and create order
         self.client.post(reverse("add_to_cart", args=[self.movie1.pk]))
         self.client.post(reverse("create_order"))
-        user_order = Order.objects.get(user=self.user)
+        user_order = Uzsakymas.objects.get(user=self.user)
         self.assertEqual(user_order.total, Decimal("9.99"))
 
         # Expired code should not change total

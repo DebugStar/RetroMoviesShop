@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container my-4">
+    <div class="card border-danger">
+        <div class="card-body">
+            <h4 class="card-title">Delete review?</h4>
+            <p>Are you sure you want to delete your review of <strong>{{ comment.movie.title }}</strong>? This cannot be undone.</p>
+            <blockquote class="blockquote-footer">{{ comment.rating }}/10 – {{ comment.text|default:"" }}</blockquote>
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger">Yes, delete</button>
+                <a href="{% url 'movie_detail' comment.movie_id %}#comment-{{ comment.pk }}" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

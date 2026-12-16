@@ -1,7 +1,6 @@
 """Prenumerata (DB lentelė Prenumerata)."""
 from datetime import timedelta
 
-from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
@@ -12,7 +11,7 @@ class Prenumerata(models.Model):
     pabaigos_data = models.DateField(db_column="pabaigosdata")
     uzsakymo_data = models.DateField(default=timezone.localdate, db_column="uzsakymodata")
     id = models.AutoField(primary_key=True, db_column="id_prenumerata")
-    klientas = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="prenumeratos",
+    klientas = models.ForeignKey("MovieWebsite.Klientas", on_delete=models.CASCADE, related_name="prenumeratos",
                                  db_column="fk_klientasid_naudotojas")  # asociacija „įsigyja“
     mokejimas = models.OneToOneField("MovieWebsite.Mokejimas", on_delete=models.PROTECT,
                                      related_name="prenumerata",

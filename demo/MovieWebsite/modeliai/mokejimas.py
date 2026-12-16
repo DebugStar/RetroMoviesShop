@@ -1,6 +1,5 @@
-"""Mokėjimas (DB lentelė Mokejimas). Prenumeratų posistemė įrašo čia prenumeratos mokėjimus
-(fk_Uzsakymasid_Uzsakymas = NULL). Būsenos: Laukiamas -> Įvykdytas | Nepavykęs | Atšauktas."""
-from django.conf import settings
+"""Mokėjimas (DB lentelė Mokejimas). Čia įrašomi prenumeratų mokėjimai (fk_Uzsakymasid_Uzsakymas = NULL)
+ir užsakymų mokėjimai (fk_Uzsakymasid_Uzsakymas = užsakymas). Būsenos: Laukiamas -> Įvykdytas | Nepavykęs | Atšauktas."""
 from django.db import models
 from django.utils import timezone
 
@@ -17,9 +16,9 @@ class Mokejimas(models.Model):
     busena = models.CharField(max_length=255, null=True, blank=True, default=LAUKIAMAS)
     transakcijos_numeris = models.CharField(max_length=50)  # PayPal užsakymo ID
     id = models.AutoField(primary_key=True, db_column="id_mokejimas")
-    klientas = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mokejimai",
+    klientas = models.ForeignKey("MovieWebsite.Klientas", on_delete=models.CASCADE, related_name="mokejimai",
                                  db_column="fk_klientasid_naudotojas")
-    uzsakymas = models.OneToOneField("MovieWebsite.Order", on_delete=models.CASCADE, null=True, blank=True,
+    uzsakymas = models.OneToOneField("MovieWebsite.Uzsakymas", on_delete=models.CASCADE, null=True, blank=True,
                                      related_name="mokejimas", db_column="fk_uzsakymasid_uzsakymas")
 
     class Meta:

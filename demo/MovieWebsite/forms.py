@@ -1,22 +1,19 @@
 from django import forms
-from .models import Profile, Comment, Movie, Genre, PersonRole, Discount, Order
-from django.contrib.auth.models import User
+from django.contrib.auth.forms import UserCreationForm
+from .models import Atsiliepimas, Filmas, Zanras, AsmensVaidmuo, Nuolaida, Uzsakymas, Naudotojas, Klientas
 
 
 class UserForm(forms.ModelForm):
+    """Profilio redagavimas – Naudotojo duomenys."""
     class Meta:
-        model = User
-        fields = ["first_name", "last_name", "email"]
-
-class ProfileForm(forms.ModelForm):
-    class Meta:
-        model = Profile
-        fields = ["biography", "favorite_genre"]
+        model = Naudotojas
+        fields = ["first_name", "last_name", "email", "phone"]
+        labels = {"email": "Email address", "phone": "Phone number"}
 
 
 class CommentForm(forms.ModelForm):
     class Meta:
-        model = Comment
+        model = Atsiliepimas
         fields = ["rating", "text"]
         widgets = {
             "rating": forms.HiddenInput(),
@@ -30,9 +27,9 @@ class CommentForm(forms.ModelForm):
 
 class MovieForm(forms.ModelForm):
     class Meta:
-        model = Movie
+        model = Filmas
         fields = [
-            "title", "year", "release_date", "duration", "studio", "resolution",
+            "title", "release_date", "duration", "studio", "resolution",
             "overview", "poster_path", "rating", "genres", "languages", "subtitles",
         ]
         widgets = {
@@ -58,19 +55,19 @@ class MovieForm(forms.ModelForm):
 
 class GenreForm(forms.ModelForm):
     class Meta:
-        model = Genre
+        model = Zanras
         fields = ["name"]
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
-        if Genre.objects.filter(name__iexact=name).exists():
+        if Zanras.objects.filter(name__iexact=name).exists():
             raise forms.ValidationError("A genre with this name already exists.")
         return name
 
 
 PersonRoleFormSet = forms.inlineformset_factory(
-    Movie,
-    PersonRole,
+    Filmas,
+    AsmensVaidmuo,
     fields=["person", "role", "character_name"],
     extra=2,
     can_delete=True,
@@ -80,7 +77,7 @@ PersonRoleFormSet = forms.inlineformset_factory(
 # Form for admin to add a discount code
 class DiscountForm(forms.ModelForm):
     class Meta:
-        model = Discount
+        model = Nuolaida
         fields = ["code", "percent", "valid_from", "valid_to"]
         widgets = {
             "valid_from": forms.DateInput(attrs={"type": "date"}),
@@ -95,7 +92,7 @@ class DiscountForm(forms.ModelForm):
 
     def clean_code(self):
         code = self.cleaned_data["code"].strip()
-        if Discount.objects.filter(code__iexact=code).exists():
+        if Nuolaida.objects.filter(code__iexact=code).exists():
             raise forms.ValidationError("This discount code already exists.")
         return code
 
@@ -118,11 +115,9 @@ class ApplyDiscountForm(forms.Form):
 
 
 class OrderEditForm(forms.ModelForm):
-    email = forms.EmailField(label="Email")
-
     class Meta:
-        model = Order
-        fields = ["email", "is_gift", "gift_email"]
+        model = Uzsakymas
+        fields = ["is_gift", "gift_email"]
         labels = {
             "is_gift": "This is a gift",
             "gift_email": "Gift recipient's email",
@@ -137,3 +132,12 @@ class OrderEditForm(forms.ModelForm):
         if not gift_email:
             raise forms.ValidationError("Enter the gift recipient's email.")
         return gift_email
+
+
+class RegisterForm(UserCreationForm):
+    """Registracija sukuria Klientą (kartu ir Naudotoją)."""
+    email = forms.EmailField()
+
+    class Meta:
+        model = Klientas
+        fields = ("username", "email", "password1", "password2")

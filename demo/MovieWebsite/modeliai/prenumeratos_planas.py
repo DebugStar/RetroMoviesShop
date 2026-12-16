@@ -11,7 +11,7 @@ class PrenumeratosPlanas(models.Model):
                                          db_column="maksimaliraiska")
     id = models.AutoField(primary_key=True, db_column="id_prenumeratos_planas")
     # asociacija „kuria“ – administratorius, sukūręs planą
-    administratorius = models.ForeignKey("MovieWebsite.Administrator", on_delete=models.PROTECT,
+    administratorius = models.ForeignKey("MovieWebsite.Administratorius", on_delete=models.PROTECT,
                                          related_name="prenumeratos_planai",
                                          db_column="fk_administratoriusid_naudotojas")
 

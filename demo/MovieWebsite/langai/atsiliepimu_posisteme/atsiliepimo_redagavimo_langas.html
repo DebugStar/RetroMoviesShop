@@ -1,0 +1,63 @@
+{# Atsiliepimo redagavimo langas – atsiliepimų lange, prie kliento atsiliepimo #}
+                {% if user == comment.user %}
+                    <div id="edit-{{ comment.pk }}"
+                         class="edit-review-form mt-3 p-3 border rounded"
+                         style="display: none; background: #f8f9fa;">
+
+                        <form method="post"
+                              action="{% url 'edit_comment' comment.pk %}">
+                            {% csrf_token %}
+
+                            <label class="d-block mb-2">
+                                Edit rating (1–10)
+                            </label>
+
+                            <input type="hidden"
+                                   name="rating"
+                                   id="edit-rating-{{ comment.pk }}"
+                                   value="{{ comment.rating }}">
+
+                            <div class="edit-stars mb-2"
+                                 data-comment="{{ comment.pk }}">
+                                {% for value, label in form.fields.rating.choices %}
+                                    {% if value %}
+                                        <button type="button"
+                                                class="rating-star"
+                                                data-value="{{ value }}"
+                                                onclick="setEditRating(this.closest('.edit-stars').dataset.comment, Number(this.dataset.value))"
+                                                aria-label="Rate {{ value }} out of 10">
+                                            ★
+                                        </button>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+
+                            <small id="edit-label-{{ comment.pk }}"
+                                   class="text-muted d-block mb-3">
+                                {{ comment.rating }}/10
+                            </small>
+
+                            <label for="edit-text-{{ comment.pk }}">
+                                Your review
+                            </label>
+
+                            <textarea name="text"
+                                      id="edit-text-{{ comment.pk }}"
+                                      class="form-control mb-3"
+                                      rows="3"
+                                      maxlength="255"
+                                      required>{{ comment.text }}</textarea>
+
+                            <button type="submit"
+                                    class="btn btn-primary btn-sm">
+                                Save changes
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-outline-secondary btn-sm"
+                                    onclick="toggleEdit('{{ comment.pk }}')">
+                                Cancel
+                            </button>
+                        </form>
+                    </div>
+                {% endif %}
