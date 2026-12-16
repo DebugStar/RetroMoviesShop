@@ -1,2 +1,1 @@
-"""Valdikliai – prenumeratų posistemės logika (architektūros paketas „Valdikliai“).
-Kitų posistemių valdikliai kol kas lieka MovieWebsite/views.py."""
+"""Valdikliai (architektūra: paketas „Valdikliai“). Vienas failas – vienas valdiklis."""

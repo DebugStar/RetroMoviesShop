@@ -3,13 +3,15 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from .langai.naudotojo_posisteme import paypal_sasaja
-from .models import Administrator
+from .models import Administratorius, Klientas
+
+User = get_user_model()
 from .modeliai import Mokejimas, Prenumerata, PrenumeratosPlanas, Raiska
 
 
@@ -18,10 +20,10 @@ class PrenumeratosPosistemesTests(TestCase):
 
     def setUp(self):
         self.admin = User.objects.create_user(username="admin", password="pw123456", is_staff=True)
-        self.admin_profile = Administrator.objects.create(user=self.admin)
+        self.admin_profile = Administratorius.objects.get(pk=self.admin.pk)
         self.klientas_user = User.objects.create_user(username="client", email="client@example.com",
                                                             password="pw123456")
-        self.klientas = self.klientas_user
+        self.klientas = Klientas.objects.get(pk=self.klientas_user.pk)
 
     def _planas(self, **kw):
         duomenys = {"pavadinimas": "Basic", "kaina": Decimal("4.99"), "trukme_dienomis": 30,
@@ -143,7 +145,7 @@ class PrenumeratosPosistemesTests(TestCase):
 
     def test_svetimas_ar_neteisingas_token_atmetamas(self):
         planas = self._planas()
-        Mokejimas.objects.create(klientas=self.admin, suma=planas.kaina, transakcijos_numeris="OTHER")
+        Mokejimas.objects.create(klientas=Klientas.objects.get(pk=self.admin.pk), suma=planas.kaina, transakcijos_numeris="OTHER")
         self.client.login(username="client", password="pw123456")
         for token in ("", "WRONG", "OTHER"):
             self.client.get(reverse("subscription_pay_return", args=[planas.pk]) + f"?token={token}")

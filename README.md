@@ -81,6 +81,27 @@ Log in with the administrator account and open "Admin panel" from the side menu.
 
 People (cast and crew), languages and subtitles are managed in the Django admin at http://127.0.0.1:8000/admin/. Once they exist, they can be assigned to a movie on its edit page.
 
+To make a user a moderator, open **Klientai** in the Django admin, select the user and run the action **Paskirti moderatoriumi**.
+
+## Project structure
+
+The code follows the system architecture diagram (packages Langai, Valdikliai, Modeliai):
+
+- `demo/MovieWebsite/langai/<posistemė>/` – windows (templates) and external interfaces (PayPal, TMDb, timer), grouped by subsystem. A window that appears in several subsystems is one template in `naudotojo_posisteme/`; the copies in other subsystems extend it, and the controller picks the copy by role (guest – Filmų turinio, moderator – Moderatoriaus, others – Naudotojo).
+- `demo/MovieWebsite/valdikliai/` – one file per controller (`filmu_pateikties_valdiklis.py`, `atsiliepimo_valdiklis.py`, ...).
+- `demo/MovieWebsite/modeliai/` – one file per entity (`filmas.py`, `klientas.py`, ...).
+
+## Database schema
+
+Tables and columns follow the entity class diagram (Lithuanian names, e.g. `filmas.pavadinimas`, `uzsakymas.fk_klientasid_naudotojas`). The user model is `MovieWebsite.Naudotojas` (table `naudotojas`); `klientas`, `moderatorius` and `administratorius` extend it.
+
+**Upgrading an old database:** the migrations were recreated from scratch, so an existing database cannot be migrated. Delete it and set it up again:
+
+- SQLite: delete `demo/db.sqlite3`.
+- Neon/Postgres: in the Neon console create a new database (or run `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`).
+
+Then run steps 6 and 7 again (`migrate`, `import_tmdb`, `createsuperuser`).
+
 ## After pulling new changes
 
 If someone changed the models, update your database:

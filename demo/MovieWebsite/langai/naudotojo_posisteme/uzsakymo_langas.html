@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container my-4">
+    <a href="{% url 'order' %}" class="btn btn-link px-0 mb-2">&laquo; Back to cart</a>
+    <h1 class="mb-3">Pay for order #{{ order.order_number }}</h1>
+
+    <div class="row">
+        <div class="col-md-7">
+            <div class="card">
+                <div class="card-body">
+                    <ul class="list-group mb-3">
+                        {% for movie in order.cart.movies.all %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span>{{ movie.title }}</span>
+                                <span>€{{ movie_price }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+
+                    {% if order.discount %}
+                        <p class="text-success mb-2">
+                            Applied discount: <strong>{{ order.discount.code }}</strong> (-{{ order.discount.percent }}%)
+                        </p>
+                    {% endif %}
+
+                    {% if order.is_gift %}
+                        <p class="mb-1">🎁 Gift for <strong>{{ order.gift_email }}</strong></p>
+                    {% endif %}
+
+                    <h5 class="my-3">Total to pay: €{{ order.total }}</h5>
+
+                    <form method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary">Pay with PayPal</button>
+                        <a href="{% url 'order_edit' order.pk %}" class="btn btn-outline-secondary">Edit order</a>
+                    </form>
+                    <p class="text-muted small mt-2 mb-0">You will be redirected to PayPal to complete the payment.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,76 @@
+{# Atsiliepimų langas – filmo atsiliepimų sąrašas filmo peržiūros lange #}
+        {% for comment in comments %}
+            <div id="comment-{{ comment.pk }}"
+                 class="bg-white border rounded shadow-sm p-3 mb-3 {% if comment.is_hidden %}bg-light{% endif %}">
+
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <a href="{% url 'profile' comment.user.username %}"
+                       class="font-weight-bold text-dark">
+                        {{ comment.user.username }}
+                    </a>
+                    <small class="text-muted">
+                        {{ comment.created_at|timesince }} ago
+                    </small>
+                </div>
+
+                {% if comment.is_hidden %}
+                    {% if user.is_staff or user.is_moderator %}
+                        <span class="badge badge-warning mb-1">Hidden</span>
+                        <p class="mb-2 text-muted">{{ comment.text|linebreaksbr }}</p>
+                    {% else %}
+                        <p class="mb-2 text-muted font-italic">
+                            This comment was hidden by a moderator.
+                        </p>
+                    {% endif %}
+                {% else %}
+                    <span class="badge badge-warning mb-2">
+                        ★ {{ comment.rating }}/10
+                    </span>
+                    <p class="mb-2">{{ comment.text|linebreaksbr }}</p>
+                {% endif %}
+
+                <div class="text-right">
+                    {% if user.is_staff or user.is_moderator %}
+                        <form method="post"
+                              action="{% url 'toggle_hide_comment' comment.pk %}"
+                              class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                {% if comment.is_hidden %}Unhide{% else %}Hide{% endif %}
+                            </button>
+                        </form>
+                    {% endif %}
+                    {% if user == comment.user %}
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary mr-2"
+                                onclick="toggleEdit('{{ comment.pk }}')">
+                            Edit
+                        </button>
+
+                        <a href="{% url 'delete_comment' comment.pk %}"
+                           class="btn btn-sm btn-outline-danger">
+                            Delete
+                        </a>
+                    {% endif %}
+
+                    {% if user.is_authenticated and user != comment.user and not comment.is_hidden %}
+                        <form method="post"
+                              action="{% url 'report_comment' comment.pk %}"
+                              class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    class="btn btn-sm btn-outline-warning">
+                                Report
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+
+                {% include "atsiliepimu_posisteme/atsiliepimo_redagavimo_langas.html" %}
+            </div>
+
+        {% empty %}
+            <div class="text-center text-muted py-4">
+                Real quiet down here...
+            </div>
+        {% endfor %}

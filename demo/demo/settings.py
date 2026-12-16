@@ -45,7 +45,6 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'crispy_forms',
     'crispy_bootstrap4',
-    'register.apps.RegisterConfig',
     'MovieWebsite.apps.MoviewebsiteConfig',
 ]
 
@@ -142,6 +141,9 @@ PAYPAL_CLIENT_SECRET = os.environ.get('PAYPAL_CLIENT_SECRET', '')
 PAYPAL_API_BASE = os.environ.get('PAYPAL_API_BASE', 'https://api-m.sandbox.paypal.com')
 
 CRISPY_TEMPLATE_PACK = 'bootstrap4'
+
+# Naudotojo modelis pagal esybių klasių diagramą (lentelė naudotojas)
+AUTH_USER_MODEL = "MovieWebsite.Naudotojas"
 
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
